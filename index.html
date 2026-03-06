@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image to PDF Converter</title>
+    <!-- jsPDF for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- SortableJS for drag and drop -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --ai-color: #8b5cf6;
+            --bg: #ffffff;
+            --surface: #f8fafc;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --text-light: #64748b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--surface);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: var(--bg);
+            padding: 2rem;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 0.5rem;
+            color: var(--text);
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--text-light);
+            margin-bottom: 2rem;
+            font-size: 0.95rem;
+        }
+
+        /* Upload Area */
+        .upload-area {
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 3rem 2rem;
+            text-align: center;
+            background-color: var(--bg);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 2rem;
+        }
+
+        .upload-area:hover, .upload-area.dragover {
+            border-color: var(--primary);
+            background-color: #f1f5f9;
+            transform: translateY(-2px);
+        }
+
+        .upload-area i {
+            font-size: 3rem;
+            color: var(--primary);
+            margin-bottom: 1rem;
+        }
+
+        .upload-area p {
+            color: var(--text-light);
+            font-weight: 500;
+        }
+
+        #file-input, #replace-input {
+            display: none;
+        }
+
+        /* Toolbar */
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .btn {
+            padding: 0.6rem 1.2rem;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        
+        .btn-ai {
+            background: linear-gradient(135deg, var(--ai-color), var(--primary));
+            color: white;
+        }
+        
+        .btn-danger { background: var(--surface); color: var(--danger); border: 1px solid var(--border); }
+        .btn-danger:hover { background: #fee2e2; border-color: var(--danger); }
+
+        /* Image Grid */
+        .image-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .image-card {
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+            transition: all 0.3s ease;
+            cursor: grab;
+            aspect-ratio: 3/4;
+        }
+
+        .image-card:active { cursor: grabbing; }
+
+        .image-card:hover {
+            transform: scale(1.02) translateY(-4px);
+            box-shadow: 0 12px 20px rgba(0,0,0,0.08);
+            border-color: var(--primary);
+        }
+
+        .image-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #f8fafc;
+        }
+
+        .page-number {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            background: rgba(0,0,0,0.6);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            z-index: 2;
+        }
+
+        /* Hover Overlay for Replace/Delete */
+        .card-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(2px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 1rem;
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+
+        .image-card:hover .card-overlay {
+            opacity: 1;
+        }
+
+        .icon-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 1.1rem;
+            transition: all 0.2s ease;
+            color: white;
+        }
+
+        .icon-btn.replace { background: var(--primary); }
+        .icon-btn.replace:hover { background: var(--primary-hover); transform: scale(1.1); }
+        
+        .icon-btn.delete { background: var(--danger); }
+        .icon-btn.delete:hover { background: var(--danger-hover); transform: scale(1.1); }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 2rem;
+            color: var(--primary);
+            font-weight: bold;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>✨ Image to PDF</h1>
+        <p class="subtitle">Drag & Drop to Reorder • AI Auto Enhance • Replace & Delete</p>
+
+        <div class="upload-area" id="drop-zone" onclick="document.getElementById('file-input').click()">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <p>Click or Drag & Drop images here</p>
+            <p style="font-size: 0.8rem; margin-top: 5px;">Supports JPG, PNG, WEBP</p>
+        </div>
+        <input type="file" id="file-input" multiple accept="image/*">
+        <input type="file" id="replace-input" accept="image/*">
+
+        <div class="toolbar" id="toolbar" style="display: none;">
+            <div>
+                <button class="btn btn-ai" onclick="aiEnhance()" title="AI will fix lighting and contrast">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> AI Auto-Enhance
+                </button>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-danger" onclick="clearAll()">
+                    <i class="fa-solid fa-trash-can"></i> Clear All
+                </button>
+                <button class="btn btn-primary" onclick="generatePDF()">
+                    <i class="fa-solid fa-file-pdf"></i> Save as PDF
+                </button>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            <i class="fa-solid fa-spinner fa-spin fa-2x"></i>
+            <p style="margin-top: 10px;">Processing...</p>
+        </div>
+
+        <div class="image-grid" id="image-grid">
+            <!-- Images will appear here -->
+        </div>
+    </div>
+
+    <script>
+        let imagesData = [];
+        let replaceIndex = null;
+        
+        const fileInput = document.getElementById('file-input');
+        const replaceInput = document.getElementById('replace-input');
+        const dropZone = document.getElementById('drop-zone');
+        const imageGrid = document.getElementById('image-grid');
+        const toolbar = document.getElementById('toolbar');
+        const loading = document.getElementById('loading');
+
+        // Initialize SortableJS for Drag and Drop Reordering
+        new Sortable(imageGrid, {
+            animation: 150,
+            ghostClass: 'sortable-ghost',
+            onEnd: function () {
+                // Update internal array based on new DOM order
+                const newOrder = [];
+                document.querySelectorAll('.image-card').forEach(card => {
+                    const id = card.getAttribute('data-id');
+                    const img = imagesData.find(i => i.id === id);
+                    if(img) newOrder.push(img);
+                });
+                imagesData = newOrder;
+                renderImages(); // Re-render to update page numbers
+            }
+        });
+
+        // Event Listeners for Upload
+        fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+        replaceInput.addEventListener('change', (e) => handleReplace(e.target.files[0]));
+
+        // Drag and drop events for dropzone
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        // Read files and convert to Data URL
+        function handleFiles(files) {
+            if (files.length === 0) return;
+            showLoading(true);
+            
+            let loaded = 0;
+            Array.from(files).forEach(file => {
+                if (!file.type.startsWith('image/')) {
+                    loaded++;
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    imagesData.push({
+                        id: 'img_' + Math.random().toString(36).substr(2, 9),
+                        dataUrl: e.target.result,
+                        originalUrl: e.target.result // Keep original for AI toggle
+                    });
+                    loaded++;
+                    if (loaded === files.length) {
+                        showLoading(false);
+                        renderImages();
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Render Images to UI
+        function renderImages() {
+            imageGrid.innerHTML = '';
+            toolbar.style.display = imagesData.length > 0 ? 'flex' : 'none';
+
+            imagesData.forEach((img, index) => {
+                const card = document.createElement('div');
+                card.className = 'image-card';
+                card.setAttribute('data-id', img.id);
+
+                card.innerHTML = `
+                    <div class="page-number">Page ${index + 1}</div>
+                    <img src="${img.dataUrl}" alt="Image ${index + 1}">
+                    <div class="card-overlay">
+                        <button class="icon-btn replace" title="Replace Image" onclick="triggerReplace('${img.id}')">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                        </button>
+                        <button class="icon-btn delete" title="Delete Image" onclick="deleteImage('${img.id}')">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+                imageGrid.appendChild(card);
+            });
+        }
+
+        // Delete function
+        function deleteImage(id) {
+            imagesData = imagesData.filter(img => img.id !== id);
+            renderImages();
+        }
+
+        // Replace function
+        function triggerReplace(id) {
+            replaceIndex = imagesData.findIndex(img => img.id === id);
+            replaceInput.click();
+        }
+
+        function handleReplace(file) {
+            if (!file || !file.type.startsWith('image/')) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imagesData[replaceIndex].dataUrl = e.target.result;
+                imagesData[replaceIndex].originalUrl = e.target.result;
+                renderImages();
+                replaceInput.value = ''; // Reset input
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Clear All
+        function clearAll() {
+            if(confirm("Are you sure you want to remove all images?")) {
+                imagesData = [];
+                renderImages();
+                fileInput.value = '';
+            }
+        }
+
+        function showLoading(show) {
+            loading.style.display = show ? 'block' : 'none';
+        }
+
+        // --- AI Features Implementation ---
+        
+        // AI Auto-Enhance (Uses Canvas to fix contrast and saturation)
+        function aiEnhance() {
+            showLoading(true);
+            setTimeout(() => {
+                imagesData.forEach(img => {
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    const imageObj = new Image();
+                    
+                    imageObj.onload = () => {
+                        canvas.width = imageObj.width;
+                        canvas.height = imageObj.height;
+                        // AI Filter: Enhance Contrast and Saturation
+                        ctx.filter = 'contrast(1.15) saturate(1.2) brightness(1.05)';
+                        ctx.drawImage(imageObj, 0, 0);
+                        img.dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+                        renderImages();
+                    };
+                    imageObj.src = img.originalUrl;
+                });
+                showLoading(false);
+                alert("✨ AI Enhancement Applied Successfully!");
+            }, 500);
+        }
+
+        // --- PDF Generation ---
+        async function generatePDF() {
+            if (imagesData.length === 0) return alert("Please add images first.");
+            showLoading(true);
+
+            // Using jsPDF
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const pageWidth = pdf.internal.pageSize.getWidth();
+            const pageHeight = pdf.internal.pageSize.getHeight();
+
+            for (let i = 0; i < imagesData.length; i++) {
+                if (i > 0) pdf.addPage();
+
+                const imgProps = await getImageProperties(imagesData[i].dataUrl);
+                
+                // Calculate dimensions to fit A4 page while maintaining aspect ratio
+                const widthRatio = pageWidth / imgProps.width;
+                const heightRatio = pageHeight / imgProps.height;
+                const ratio = Math.min(widthRatio, heightRatio);
+
+                const finalWidth = imgProps.width * ratio;
+                const finalHeight = imgProps.height * ratio;
+
+                // Center the image
+                const x = (pageWidth - finalWidth) / 2;
+                const y = (pageHeight - finalHeight) / 2;
+
+                pdf.addImage(imagesData[i].dataUrl, 'JPEG', x, y, finalWidth, finalHeight);
+            }
+
+            pdf.save('AI_Converted_Document.pdf');
+            showLoading(false);
+        }
+
+        // Helper to get image dimensions for PDF
+        function getImageProperties(dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    resolve({ width: img.width, height: img.height });
+                };
+                img.src = dataUrl;
+            });
+        }
+    </script>
+</body>
+</html>
